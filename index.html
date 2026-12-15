@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- Blocks every network request. The game is fully offline. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>Biscuit Has Nine Lives</title>
+<style>
+:root{--wall:#ffe6ef;--wall2:#ffd3e2;--sky:#bfe8ff;--ink:#3a2340;--card:#fffaf3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1b3d;color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,Roboto,sans-serif;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+/* HUD */
+.hud{background:linear-gradient(#fff7ef,#ffeede);padding:10px 12px;border-radius:0 0 22px 22px;
+  box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:5;position:relative}
+.toprow{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.pill{background:#fff;border:2px solid #f1d5c0;border-radius:999px;padding:5px 10px;font-weight:800;font-size:14px;white-space:nowrap;color:var(--ink)}
+#timer{margin-left:auto}
+.pausebtn{font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.meters{display:grid;gap:6px}
+.meter{display:grid;grid-template-columns:26px 46px 1fr;align-items:center;gap:6px;font-weight:800;font-size:13px}
+.mi{font-size:19px;text-align:center}
+.bar{height:16px;background:#f3e2d6;border-radius:999px;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.12)}
+.fill{height:100%;width:70%;border-radius:999px;background:var(--c);transition:width .15s linear}
+#m-food{--c:linear-gradient(90deg,#ffc06b,#ff8a3d)}
+#m-fun{--c:linear-gradient(90deg,#ffa3cc,#ff5c9a)}
+#m-sleep{--c:linear-gradient(90deg,#aeb7ff,#6a78ff)}
+.meter.low .fill{background:linear-gradient(90deg,#ff6b6b,#ff2e63);animation:pulse .5s ease-in-out infinite alternate}
+.meter.low .ml{color:#e0244f}
+@keyframes pulse{to{opacity:.5}}
+
+/* Room */
+.room{position:relative;flex:1;overflow:hidden;
+  background:radial-gradient(circle at 12px 12px,rgba(255,255,255,.45) 3px,transparent 4px) 0 0/36px 36px,
+             linear-gradient(var(--wall),var(--wall2))}
+.room.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.window{position:absolute;top:5%;left:50%;transform:translateX(-50%);width:30%;height:25%;background:#fff;border-radius:14px;padding:6px;box-shadow:0 5px 0 rgba(0,0,0,.08)}
+.sky{position:relative;width:100%;height:100%;background:var(--sky);border-radius:9px;overflow:hidden;transition:background .6s}
+.sky::before{content:'';position:absolute;left:calc(50% - 2px);top:0;bottom:0;width:4px;background:#fff;z-index:2}
+.sky::after{content:'';position:absolute;top:calc(50% - 2px);left:0;right:0;height:4px;background:#fff;z-index:2}
+#celestial{position:absolute;top:8%;right:8%;font-size:clamp(20px,6vw,30px);line-height:1}
+.shelf{position:absolute;top:24%;width:28%;height:10px;background:#9c6238;border-radius:4px;box-shadow:0 4px 0 #7a4a28;z-index:3}
+.shelf.left{left:4%}.shelf.right{right:4%}
+.shelf::before,.shelf::after{content:'';position:absolute;top:10px;width:6px;height:16px;background:#7a4a28;border-radius:0 0 3px 3px}
+.shelf::before{left:18%}.shelf::after{right:18%}
+.floor{position:absolute;left:0;right:0;bottom:0;height:30%;border-top:6px solid #9c6238;
+  background:repeating-linear-gradient(90deg,#c98b5a 0 58px,#b97b4b 58px 61px)}
+.rug{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:80%;height:12%;border-radius:50%;
+  background:radial-gradient(ellipse at center,#ffb0d0 0 50%,#ff8fbd 51% 60%,#ffb0d0 61%);border:4px dashed rgba(255,255,255,.65)}
+.catwrap{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:min(58vw,250px);width:min(58vw,32dvh,250px);z-index:4}
+#cat{display:block;width:100%;height:auto;overflow:visible}
+
+/* Speech bubble + floating numbers */
+.bubble{position:absolute;bottom:97%;left:50%;width:max-content;max-width:min(86vw,440px);background:#fff;border:3px solid var(--ink);
+  border-radius:18px;padding:9px 13px;font-weight:800;font-size:15px;line-height:1.3;text-align:center;white-space:pre-line;
+  box-shadow:0 4px 0 rgba(0,0,0,.15);transform:translateX(-50%) scale(.6);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;z-index:5}
+.bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
+.bubble::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);border:10px solid transparent;border-top-color:var(--ink)}
+.float{position:absolute;left:50%;top:35%;font-weight:900;font-size:18px;color:#fff;white-space:nowrap;pointer-events:none;z-index:6;
+  text-shadow:0 2px 0 #3a2340,0 0 6px rgba(0,0,0,.45);animation:floatUp 1.3s ease-out forwards}
+@keyframes floatUp{from{opacity:0;transform:translate(-50%,10px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}to{opacity:0;transform:translate(-50%,-70px)}}
+
+/* Wobbling things on shelves */
+.mis{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:68px;height:68px;margin-bottom:2px;border:0;background:none;padding:0;cursor:pointer;z-index:7}
+.mis .fuse{position:absolute;inset:0;width:100%;height:100%}
+.mis .track{fill:rgba(255,255,255,.8);stroke:rgba(0,0,0,.12);stroke-width:5}
+.mis .ring{fill:none;stroke:#ff3b6b;stroke-width:5;stroke-linecap:round}
+.mis .emo{position:absolute;inset:0;display:grid;place-items:center;font-size:36px;transform-origin:50% 85%;animation:wobble .3s ease-in-out infinite alternate}
+.mis .tap{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#ff3b6b;color:#fff;font-weight:900;font-size:11px;padding:2px 7px;border-radius:999px}
+@keyframes wobble{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}
+.mis.fall .emo{animation:fall .7s ease-in forwards}
+.mis.fall .fuse,.mis.fall .tap{opacity:0}
+@keyframes fall{to{transform:translateY(260px) rotate(270deg);opacity:0}}
+.mis.saved{animation:saved .5s ease-out forwards}
+@keyframes saved{to{transform:translateX(-50%) scale(1.5);opacity:0}}
+
+/* Controls */
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px;background:linear-gradient(#ffeede,#fff7ef);
+  border-radius:22px 22px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.2);z-index:5;position:relative}
+.btn{position:relative;overflow:hidden;border:0;border-radius:20px;padding:10px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font:inherit;font-weight:900;font-size:16px;color:#fff;background:var(--bg);box-shadow:0 5px 0 var(--sh);transition:transform .08s,box-shadow .08s,filter .2s;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--sh)}
+.btn .be{font-size:30px;line-height:1}
+.btn .bl{text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.btn::after{content:'';position:absolute;left:0;top:0;bottom:0;width:calc(var(--cd,0) * 100%);background:rgba(0,0,0,.22);pointer-events:none}
+.btn.off{filter:grayscale(.7) brightness(.85)}
+#b-feed{--bg:linear-gradient(#ffc06b,#ff8a3d);--sh:#c75d1d}
+#b-play{--bg:linear-gradient(#ffa3cc,#ff5c9a);--sh:#c2346f}
+#b-nap{--bg:linear-gradient(#aeb7ff,#6a78ff);--sh:#4250c4}
+
+/* Overlay card */
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(30,16,45,.55);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.overlay.show{opacity:1;pointer-events:auto}
+.card{width:min(100%,420px);max-height:88vh;overflow:auto;background:var(--card);border-radius:26px;padding:22px 20px 18px;text-align:center;
+  border:4px solid #fff;box-shadow:0 10px 0 rgba(0,0,0,.18),0 20px 40px rgba(0,0,0,.3);transform:scale(.92);transition:transform .25s}
+.overlay.show .card{transform:scale(1)}
+.ce{font-size:52px;line-height:1;margin-bottom:6px}
+.card h1{margin:0 0 10px;font-size:24px;line-height:1.15;color:#b03a6c}
+.rhyme{white-space:pre-line;font-size:17px;line-height:1.45;margin:0 0 12px;font-weight:600}
+.tip{font-size:14px;line-height:1.35;background:#fff0e0;border-radius:12px;padding:8px 10px;margin:0 0 14px;font-weight:700}
+.obtns{display:grid;gap:10px}
+.obtn{border:0;border-radius:16px;padding:14px;font:inherit;font-weight:900;font-size:18px;color:#fff;background:linear-gradient(#ffa3cc,#ff5c9a);box-shadow:0 5px 0 #c2346f;cursor:pointer}
+.obtn:active{transform:translateY(4px);box-shadow:0 1px 0 #c2346f}
+.obtn.alt{background:#efe2d8;color:var(--ink);box-shadow:0 5px 0 #cdb8a8;font-size:15px;padding:10px}
+
+/* Kitten poses */
+#cat .e-closed,#cat .e-happy,#cat .e-x,#cat .m-sad,#cat .m-open,#cat .tongue,#cat .sweat,
+#cat .halo,#cat .zzz,#cat .hearts,#cat .bowl,#cat .yarn{display:none}
+#cat.sleep .e-open,#cat.happy .e-open,#cat.eat .e-open,#cat.dead .e-open{display:none}
+#cat.sleep .e-closed,#cat.sleep .zzz{display:inline}
+#cat.happy .e-happy,#cat.happy .hearts{display:inline}
+#cat.eat .e-happy,#cat.eat .m-open,#cat.eat .bowl{display:inline}
+#cat.eat .m-happy,#cat.sad .m-happy,#cat.dead .m-happy{display:none}
+#cat.sad .m-sad,#cat.sad .sweat{display:inline}
+#cat.dead .e-x,#cat.dead .tongue,#cat.dead .halo{display:inline}
+#cat.play .yarn{display:inline}
+#cat.dead{filter:saturate(.45)}
+
+#cat .whole,#cat .head{transform-box:fill-box;transform-origin:50% 100%}
+#cat .tail{transform-box:fill-box;transform-origin:0% 100%;animation:wag 1.6s ease-in-out infinite}
+#cat .eye{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
+#cat .m-open{transform-box:fill-box;transform-origin:center;animation:chew .25s infinite alternate}
+#cat.eat .head{animation:bob .4s ease-in-out infinite}
+#cat.play .whole{animation:bounce .45s ease-in-out infinite}
+#cat.play .tail{animation-duration:.5s}
+#cat.sleep .whole{animation:breathe 2.4s ease-in-out infinite}
+#cat.sleep .head{transform:rotate(5deg) translateY(5px)}
+#cat.sad .head{transform:rotate(-4deg)}
+#cat.dead .whole{transform:rotate(-7deg)}
+#cat .halo{transform-box:fill-box;transform-origin:center;animation:hover 1.4s ease-in-out infinite alternate}
+#cat .yarn{transform-box:fill-box;transform-origin:center;animation:yarn .45s ease-in-out infinite alternate}
+#cat .zzz text,#cat .hearts text{transform-box:fill-box;transform-origin:center;opacity:0;animation:rise 2.2s ease-in-out infinite}
+#cat .zzz text:nth-child(2),#cat .hearts text:nth-child(2){animation-delay:.7s}
+#cat .zzz text:nth-child(3),#cat .hearts text:nth-child(3){animation-delay:1.4s}
+@keyframes wag{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes chew{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+@keyframes bob{50%{transform:translateY(7px)}}
+@keyframes bounce{50%{transform:translateY(-14px)}}
+@keyframes breathe{50%{transform:scale(1.02,1.04)}}
+@keyframes hover{to{transform:translateY(-5px)}}
+@keyframes yarn{to{transform:translate(-8px,-20px) rotate(-90deg)}}
+@keyframes rise{0%{opacity:0;transform:translateY(10px) scale(.6)}30%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(1.1)}}
+@media (prefers-reduced-motion:reduce){#cat *,.mis .emo{animation:none!important}}
+
+/* v2 additions */
+.pill{padding:5px 8px;font-size:13px}
+.iconbtn{font:inherit;font-weight:800;font-size:14px;cursor:pointer;min-width:34px}
+.btn .bl{font-size:15px}
+.btn.alt{box-shadow:0 5px 0 var(--sh),inset 0 0 0 3px rgba(255,255,255,.9)}
+.btn.alt:active{box-shadow:0 1px 0 var(--sh),inset 0 0 0 3px rgba(255,255,255,.9)}
+.shelf.eyed{animation:eyed .5s ease-in-out infinite alternate}
+@keyframes eyed{to{box-shadow:0 4px 0 #7a4a28,0 0 16px 6px rgba(255,236,140,.95)}}
+.knock{position:absolute;bottom:100%;left:30%;font-size:24px;line-height:1;pointer-events:none;animation:knock 1s ease-in forwards}
+@keyframes knock{25%{transform:translateX(16px) rotate(25deg)}100%{transform:translate(34px,260px) rotate(300deg);opacity:0}}
+.float.trust{top:62%;font-size:15px;color:#ffe27a}
+.tip{white-space:pre-line}
+.catwrap{touch-action:none}
+#cat .turn{transform-box:fill-box;transform-origin:50% 100%;transition:transform .35s}
+#cat .e-open{transition:transform .3s}
+#cat.look-l .turn{transform:rotate(-8deg)}
+#cat.look-r .turn{transform:rotate(8deg)}
+#cat.look-l .e-open{transform:translateX(-5px)}
+#cat.look-r .e-open{transform:translateX(5px)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="toprow">
+      <div class="pill" id="lvl">Lv 1/6</div>
+      <div class="pill" id="lives">🐱 × 9</div>
+      <div class="pill" id="trust">💛 0</div>
+      <div class="pill" id="timer">⏱ 40</div>
+      <button class="pill iconbtn" id="sndBtn" aria-label="Sound on or off">🔊</button>
+      <button class="pill iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
+    </div>
+    <div class="meters">
+      <div class="meter" id="m-food"><span class="mi">🐟</span><span class="ml">Food</span><div class="bar"><div class="fill"></div></div></div>
+      <div class="meter" id="m-fun"><span class="mi">🧶</span><span class="ml">Fun</span><div class="bar"><div class="fill"></div></div></div>
+      <div class="meter" id="m-sleep"><span class="mi">💤</span><span class="ml">Sleep</span><div class="bar"><div class="fill"></div></div></div>
+    </div>
+  </header>
+
+  <main class="room" id="room">
+    <div class="window"><div class="sky"><span id="celestial">☀️</span></div></div>
+    <div class="shelf left" id="shelfL"></div>
+    <div class="shelf right" id="shelfR"></div>
+    <div class="floor"></div>
+    <div class="rug"></div>
+    <div class="catwrap" id="catwrap">
+      <div class="bubble" id="bubble"></div>
+      <svg id="cat" viewBox="0 0 220 230" role="img" aria-label="Biscuit the kitten">
+        <ellipse cx="110" cy="214" rx="76" ry="10" fill="rgba(0,0,0,.16)"/>
+        <g class="whole">
+          <path class="tail" d="M148 170 C188 168 200 130 184 104 C179 96 169 99 172 108 C184 132 172 152 146 154 Z" fill="#f6a55a" stroke="#5a3218" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="110" cy="168" rx="54" ry="40" fill="#f6a55a" stroke="#5a3218" stroke-width="3"/>
+          <ellipse cx="110" cy="178" rx="30" ry="24" fill="#fff1dc"/>
+          <path d="M66 158 q8 -4 12 4 M154 158 q-8 -4 -12 4 M62 172 q8 -3 11 4 M158 172 q-8 -3 -11 4" stroke="#d9792b" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="88" cy="204" rx="15" ry="9" fill="#f6a55a" stroke="#5a3218" stroke-width="3"/>
+          <ellipse cx="132" cy="204" rx="15" ry="9" fill="#f6a55a" stroke="#5a3218" stroke-width="3"/>
+          <path d="M84 201 v5 M92 201 v5 M128 201 v5 M136 201 v5" stroke="#5a3218" stroke-width="2" stroke-linecap="round"/>
+          <g class="turn"><g class="head">
+            <path d="M56 78 L64 22 L102 54 Z" fill="#f6a55a" stroke="#5a3218" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M164 78 L156 22 L118 54 Z" fill="#f6a55a" stroke="#5a3218" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M66 66 L69 36 L90 55 Z" fill="#ffb3c1"/>
+            <path d="M154 66 L151 36 L130 55 Z" fill="#ffb3c1"/>
+            <ellipse cx="110" cy="98" rx="62" ry="50" fill="#f6a55a" stroke="#5a3218" stroke-width="3"/>
+            <path d="M110 50 v14 M96 53 l4 12 M124 53 l-4 12" stroke="#d9792b" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="72" cy="114" rx="11" ry="7" fill="#ff8fa3" opacity=".5"/>
+            <ellipse cx="148" cy="114" rx="11" ry="7" fill="#ff8fa3" opacity=".5"/>
+            <ellipse cx="110" cy="117" rx="22" ry="14" fill="#fff1dc"/>
+            <g class="e-open">
+              <g class="eye"><ellipse cx="85" cy="94" rx="13" ry="15" fill="#2b1a12"/><circle cx="89" cy="88" r="5" fill="#fff"/><circle cx="81" cy="99" r="2.5" fill="#fff"/></g>
+              <g class="eye"><ellipse cx="135" cy="94" rx="13" ry="15" fill="#2b1a12"/><circle cx="139" cy="88" r="5" fill="#fff"/><circle cx="131" cy="99" r="2.5" fill="#fff"/></g>
+            </g>
+            <g class="e-closed" stroke="#2b1a12" stroke-width="4" fill="none" stroke-linecap="round"><path d="M73 94 q12 10 24 0"/><path d="M123 94 q12 10 24 0"/></g>
+            <g class="e-happy" stroke="#2b1a12" stroke-width="4" fill="none" stroke-linecap="round"><path d="M73 98 q12 -13 24 0"/><path d="M123 98 q12 -13 24 0"/></g>
+            <g class="e-x" stroke="#2b1a12" stroke-width="4" stroke-linecap="round"><path d="M76 86 l18 18 M94 86 l-18 18 M126 86 l18 18 M144 86 l-18 18"/></g>
+            <path d="M103 108 h14 l-7 8 z" fill="#ff7d95" stroke="#5a3218" stroke-width="2" stroke-linejoin="round"/>
+            <path class="m-happy" d="M110 116 q-5 8 -12 3 M110 116 q5 8 12 3" stroke="#5a3218" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path class="m-sad" d="M100 127 q10 -8 20 0" stroke="#5a3218" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <ellipse class="m-open" cx="110" cy="123" rx="7" ry="6" fill="#7a2232"/>
+            <g class="tongue"><path d="M100 119 h20" stroke="#5a3218" stroke-width="3" stroke-linecap="round"/><path d="M104 119 q6 16 12 0 z" fill="#ff7d95" stroke="#5a3218" stroke-width="2"/></g>
+            <g stroke="#5a3218" stroke-width="2" stroke-linecap="round" opacity=".7"><path d="M80 112 L44 106 M80 118 L42 120 M140 112 L176 106 M140 118 L178 120"/></g>
+            <path class="sweat" d="M160 58 q9 13 0 17 q-9 -4 0 -17 z" fill="#8fd3ff" stroke="#3a7fb0" stroke-width="1.5"/>
+          </g></g>
+        </g>
+        <ellipse class="halo" cx="110" cy="30" rx="30" ry="8" fill="none" stroke="#ffd34d" stroke-width="5"/>
+        <g class="zzz" fill="#5b6cff" font-weight="900" font-family="system-ui,sans-serif">
+          <text x="160" y="52" font-size="18">z</text><text x="174" y="38" font-size="24">z</text><text x="188" y="22" font-size="30">Z</text>
+        </g>
+        <g class="hearts" fill="#ff5c8a" font-family="system-ui,sans-serif">
+          <text x="34" y="52" font-size="22">♥</text><text x="172" y="46" font-size="22">♥</text><text x="102" y="20" font-size="20">♥</text>
+        </g>
+        <g class="bowl">
+          <ellipse cx="110" cy="205" rx="30" ry="7" fill="#b8642f"/>
+          <path d="M78 205 h64 l-8 20 h-48 z" fill="#5ec2ff" stroke="#2a6f9e" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M97 215 q6 -6 12 0 q-6 6 -12 0 z M109 215 l6 -4 v8 z" fill="#fff"/>
+        </g>
+        <g class="yarn">
+          <circle cx="188" cy="198" r="16" fill="#ff6fa5" stroke="#b03a6c" stroke-width="3"/>
+          <path d="M176 190 q12 6 24 -2 M174 200 q14 6 28 -4 M180 210 q8 -10 18 -18" stroke="#b03a6c" stroke-width="2" fill="none"/>
+        </g>
+      </svg>
+    </div>
+  </main>
+
+  <footer class="controls">
+    <button class="btn" id="b-feed"><span class="be">🐟</span><span class="bl">Feed</span></button>
+    <button class="btn" id="b-play"><span class="be">🧶</span><span class="bl">Play</span></button>
+    <button class="btn" id="b-nap"><span class="be">💤</span><span class="bl">Nap</span></button>
+  </footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <div class="ce" id="oEmoji"></div>
+    <h1 id="oTitle"></h1>
+    <p class="rhyme" id="oText"></p>
+    <p class="tip" id="oTip"></p>
+    <div class="obtns" id="oBtns"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+
+/* Draw lines like cards from a shuffled deck so they don't repeat until all are used. */
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const decks = {}, lastDrawn = {};
+function draw(key, arr){
+  if (!decks[key] || !decks[key].length) {
+    decks[key] = shuffle(arr.slice());
+    const d = decks[key];
+    if (d.length > 1 && d[d.length - 1] === lastDrawn[key]) d.unshift(d.pop());
+  }
+  return (lastDrawn[key] = decks[key].pop());
+}
+
+/* ---------- Words ---------- */
+const TITLE = `A kitten! How sweet! She is fluffy and small.
+She has nine whole lives. You will need them all.`;
+const PAUSE = `Biscuit is frozen mid-pounce, mid-yawn.
+Tap Resume when you're ready to carry on.`;
+const GAMEOVER = `All nine lives are spent. Biscuit floats up above
+To a windowsill heaven of tuna and love.
+But kittens, it's known, are not great at goodbyes.
+She's back. Tap the button. She's got nine fresh lives.`;
+const VICTORY = `You beat every level! Biscuit is grown:
+A magnificent cat with a mind of her own.
+She'll never say thanks, and she'll knock things off shelves,
+But hey, that is love. Go and treat yourselves.`;
+
+const Q = {
+  feed: [
+    `Fish in my dish!\nMy one and only wish!`,
+    `Crunch, munch, it's lunch!\n(I'll take the whole bunch.)`,
+    `Kibble! I nibble.\nI dribble. Don't quibble.`,
+    `Tuna for me?\nYou're as kind as can be.`,
+    `I eat and I eat,\nthen I nibble your feet.`,
+    `Salmon? Divine.\nI'll pretend it was mine.`,
+    `Chicken! Delicious!\nMy thoughts are now vicious.`,
+    `Mmm, mystery meat.\nI won't ask. Repeat.`,
+    `Gobble, gobble, gobble.\nNow watch my belly wobble.`,
+    `A sardine! A treat!\nIt still has its feet.`,
+    `Om nom, delish.\nNow fetch me more fish.`,
+    `I'll eat it right now,\nand return it somehow.`
+  ],
+  coma: [
+    `So full I could burst.\nI'll nap now. You're cursed.`,
+    `I ate till I'm round.\nNow I nap on the ground.`,
+    `Food coma. I'm done.\nWake me for tuna or sun.`,
+    `My belly's a boulder.\nI'll sleep on your shoulder.`,
+    `Stuffed like a pillow,\nlimp as a willow.`
+  ],
+  play: [
+    `Zoom, zoom! I've got zoomies!\nI'm wrecking the room!`,
+    `Yarn! Yarn!\nI shall do you some harm!`,
+    `The red dot! I've got it!\nI've... got it... I've not.`,
+    `I pounced on a string,\nand I murdered the thing.`,
+    `A feather! A feather!\nWe're enemies forever.`,
+    `I'll chase it, I'll catch it,\nI'll gnaw it and scratch it.`,
+    `Pounce! Bounce!\nWith every last ounce!`,
+    `The box! I'm inside!\nThis is where I'll reside.`,
+    `A bug! Let me see...\nand now it's in me.`,
+    `I fought a toy mouse,\nand it fled from the house.`,
+    `Swat! Swat! Swat!\nWas that fun? Yes. A lot.`,
+    `Tag! You're it!\nNow I'll bite you a bit.`
+  ],
+  nap: [
+    `Snooze in your shoes.\n(I sniffed them. Bad news.)`,
+    `Curled in a heap,\nfifteen hours deep.`,
+    `Zzz... on your lap.\nDon't you dare move. Not a tap.`,
+    `Shh. I'm a puddle of cat.\nGo away. That is that.`,
+    `I'll nap in the sun\ntill the sun is well done.`,
+    `I dream of a mouse\nthe size of a house.`,
+    `Snore... purr... snore.\nI've drooled on the floor.`,
+    `Wake me? You'll pay.\nIn scratches. Today.`,
+    `I'll sleep on your keyboard.\nIt's warm, and I'm bored.`,
+    `Lights out. Fade to black.\nIf I don't wake up, I'll be back.`
+  ],
+  refuse: [
+    `Nap? Me? Never!\nI'm awake forever!`,
+    `I'm not tired one bit.\n(Tire me out, then I'll quit.)`,
+    `Sleep? Absurd.\nI'm as fresh as a bird.`,
+    `You nap. I'll stay,\nand stare at you all day.`,
+    `Nope. Wide awake.\nThere are things left to break.`
+  ],
+  comfort: [
+    `That crash gave me fright.\nHold me. Hold me tight.`,
+    `I didn't do that.\nI'm an innocent cat.`,
+    `Yes, pet me. It's fine.\nThat mess? Wasn't mine.`,
+    `A cuddle? Okay.\nIt was not my fault, by the way.`,
+    `I'm shaken. I'm stirred.\nThat crash was absurd.`
+  ],
+  selfFeed: [
+    `I opened the fridge.\nJust a smidge.`,
+    `Found a crumb on the floor.\nThen I found seven more.`,
+    `I licked the butter.\nDon't tell your mother.`,
+    `Caught a moth in midair.\nIt tasted like hair.`
+  ],
+  selfPlay: [
+    `I fought a dust bunny,\nand won. It was funny.`,
+    `I chased my own tail.\nI caught it. Epic fail.`,
+    `I attacked the curtain.\nIt deserved it, I'm certain.`,
+    `I'm racing the hall\nfor no reason at all.`
+  ],
+  selfDoze: [
+    `I'll rest my eyes... just a sec...\n(She's out. What the heck.)`,
+    `Sunbeam. Must flop.\nThis is where I stop.`,
+    `I'm melting like cheese\ninto naps, if you please.`,
+    `Loaf mode: on.\nWake me at dawn.`
+  ],
+  groom: [
+    `I just sat and groomed.\nYou watched. You're doomed.`,
+    `I licked my own butt.\nIn front of you. What?`,
+    `I stared at the void.\nThe void was annoyed.`,
+    `I sat in a box.\nIt's mine now. It rocks.`,
+    `I'm kneading the rug.\nIt's a biscuit. A hug.`
+  ],
+  stare: [
+    `Something up there\nneeds to come down. I swear.`,
+    `I see a thing.\nThe thing will swing.`,
+    `Hmm. That shelf.\nI'll handle it myself.`,
+    `Oh, that's up so high.\nIt should learn how to fly.`
+  ],
+  pet: [
+    `Purrrr... fine.\nThat spot. Right there. Mine.`,
+    `Scritches? Allowed.\nI'll purr. Very loud.`,
+    `Pet me once more\nand I'll bite. Then I'll snore.`,
+    `Ahh, behind the ear.\nYou may stay. For a year.`,
+    `My motor is humming.\nKeep those scritches coming.`
+  ]
+};
+const WHINE = {
+  food: [
+    `My bowl is so bare,\nI might eat the chair.`,
+    `I'm starving to death.\nI can smell your breath.`,
+    `I haven't been fed\nsince the last time I was fed.`,
+    `Feed me, or else\nI'll start eating the shelves.`,
+    `My tummy just spoke.\nIt said "help." It's no joke.`
+  ],
+  fun: [
+    `I'm bored to the bone.\nI'll start chewing your phone.`,
+    `So bored I could scream.\nI'll knock over your cream.`,
+    `Nothing to do,\nso I'll just stare at you.`,
+    `I've counted the walls.\nThere are four. That is all.`,
+    `Entertain me right now,\nor I'll yowl. Loud. Somehow.`
+  ],
+  sleep: [
+    `Too sleepy to see.\nIs that a cat? Is it me?`,
+    `Need sleep... counting sheep...\nchasing sheep... eating sheep.`,
+    `My eyes are like lead.\nCarry me to your bed.`,
+    `I'm so tired I could drop.\nThe room's starting to hop.`,
+    `I yawned so wide\nthat I fell inside.`
+  ]
+};
+const RESCUE = [
+  `Saved it! She's stunned.\nYou've ruined her fun.`,
+  `Caught it! She glares.\nShe'll get it next time, she swears.`,
+  `Rescued! She's shocked.\nHer evil plan's blocked.`,
+  `Nice save! She's sour.\nShe'll try again in an hour.`,
+  `You caught it in time.\nShe's filed a complaint. In rhyme.`,
+  `Got it! She blinks.\nShe hates you, she thinks.`,
+  `Saved! Not today,\ngravity. Not today.`,
+  `Snatched from the brink!\nShe's disgusted, I think.`
+];
+const FAIL = {
+  food: [
+    `Her tummy went empty. She swooned on the rug.\nShe spent a whole life on it. Give her a hug.`,
+    `She fainted from hunger, so tragic, so grand,\nthen came back to life with a sock in her hand.`,
+    `No food in her belly, no fish in her dish.\nShe spent a whole life on one sad little wish.`
+  ],
+  fun: [
+    `She got so bored that she just... ceased to be.\n(She's back. That's how kittens work, apparently.)`,
+    `She stared at a wall till the wall stared back.\nShe lost a whole life. (And her mind. It's mostly back.)`,
+    `She died of boredom. It's real. It's a thing.\nShe's back now, and furious. Bring her some string.`
+  ],
+  sleep: [
+    `She stayed up so long that her little brain popped.\nShe rebooted just fine, but a life has been dropped.`,
+    `She fell asleep standing, then fell to the floor,\nthen fell through the floor. She's back now. She's sore.`,
+    `Her eyes rolled back and her whiskers went flat.\nShe spent a whole life on a nap. Imagine that.`
+  ]
+};
+const WIN = [
+  `Biscuit survived, and she's grateful, she swears.\nShe shows it by shedding all over your chairs.`,
+  `Level complete! Biscuit's cozy and fed.\nShe'll thank you at 4 a.m., right on your head.`,
+  `You did it! She's purring, as sweet as can be,\nand quietly planning her next catastrophe.`,
+  `She lived! And she loves you, in her chilly way.\nShe'll tolerate you almost every day.`,
+  `Level complete! She's fed and she's fine.\nShe's knocked nothing over. (Well, nothing of mine.)`,
+  `You kept her alive, and she gives you a stare\nthat says "I could end you." She loves you. Beware.`,
+  `Well done! She's thriving, she's round as a ball.\nShe's purring so loud she's vibrating the wall.`,
+  `You passed! She approves. (She won't say so, of course.)\nShe'll show it by sitting on you with full force.`
+];
+const KNOCKS = [
+  {e:'✏️', t:`I pushed off a pen.\nI'll do it again.`},
+  {e:'🔑', t:`Your keys hit the floor.\nThey annoyed me. No more.`},
+  {e:'🧦', t:`A sock on the shelf?\nI fixed that myself.`},
+  {e:'💍', t:`Your ring hit the ground.\nIt will never be found.`},
+  {e:'🪙', t:`A coin? Off it goes.\nWhy? Nobody knows.`},
+  {e:'🖍️', t:`A crayon. A shove.\nThis is how I show love.`}
+];
+const ITEMS = {
+  cup:     {e:'🥛', crash:[`Splash! Milk everywhere.\nShe licks it, then sits in it. She doesn't care.`, `The milk is now floor.\nShe's thrilled. She wants more.`]},
+  plant:   {e:'🪴', crash:[`Thud! There goes the fern.\nDirt everywhere. Kittens never learn.`, `The plant took a dive.\nIt might not survive.`]},
+  phone:   {e:'📱', crash:[`Your phone hit the floor.\nIt works fine. (Well, it did before.)`, `Crack goes the screen.\nShe's the happiest she's been.`]},
+  fish:    {e:'🐠', crash:[`Plop! Gerald the goldfish flops out on the mat.\n(He's fine.) Biscuit's thinking. Don't love that.`, `Gerald's out of his bowl,\nand she's eyeing him whole.`]},
+  urn:     {e:'⚱️', crash:[`Whoops. Great-Grandma is all on the floor.\nBiscuit sneezed. Now she's spread out some more.`, `Great-Grandma went down.\nBiscuit's wearing her now, like a gown.`]},
+  cupcake: {e:'🧁', crash:[`Splat! There goes dessert.\nShe licked it. It's covered in dirt.`, `The cupcake went splat.\nIt's now part of the cat.`]},
+  clock:   {e:'⏰', crash:[`The clock hit the deck.\nTime is broken. Oh heck.`, `Ring-a-ding CRASH!\nShe's late for nothing. She'll dash.`]},
+  teddy:   {e:'🧸', crash:[`Teddy fell down.\nHe's fine. Just a frown.`, `She knocked Teddy flat,\nthen sat on his face. That is that.`]},
+  wine:    {e:'🍷', crash:[`Your wine's on the rug.\nShe looks very smug.`, `The wine glass went pop.\nThe rug's a crime scene. Get a mop.`]},
+  crystal: {e:'🔮', crash:[`The crystal ball cracked.\nIt foresaw that, in fact.`, `Smash! The future is gone.\nShe looked bored and moved on.`]}
+};
+function verdict(s){
+  if (s >= 3800) return {title:'The Chosen One', text:`She brought you a moth that was mostly a wing.\nIn cat, that's a crown. You're now basically king.`};
+  if (s >= 2800) return {title:'Favorite Person', text:`She sits on your chest while you're trying to breathe.\nIt's love. It's crushing. You're not allowed to leave.`};
+  if (s >= 1500) return {title:'Acceptable Human', text:`She tolerates you, which is high praise from her.\nYou've earned a slow blink and one third of a purr.`};
+  return {title:'Cat Butler (Trainee)', text:`You fed her, you tried, and you mostly survived.\nShe rates you "a human." Not great. But alive.`};
+}
+
+/* ---------- Levels (same speed as before) ---------- */
+const LEVELS = [
+  {name:'Kitten Day One', time:40, start:80, drain:{food:2.0, fun:2.4, sleep:1.6}, mis:null,
+   sky:'#bfe8ff', wall:'#ffe6ef', wall2:'#ffd3e2', sun:'☀️', icon:'🐾',
+   intro:`Meet Biscuit, a kitten of whiskers and fluff,
+Who needs food, fun, and naps. (That's a lot of stuff.)
+Keep all three bars up till the timer is done,
+And Biscuit survives. That's it. Level one.`,
+   tip:'Keep all three bars above zero until the timer ends.\nHold a finger on her to pet her.\nShe takes care of herself a little, too.'},
+  {name:'Mischief Begins', time:45, start:75, drain:{food:2.5, fun:2.9, sleep:2.0}, mis:{every:[7,11], fuse:3.6, items:['cup','plant','phone','teddy','cupcake']},
+   sky:'#c9ecff', wall:'#fff0d9', wall2:'#ffe0b3', sun:'🌤️', icon:'😼',
+   intro:`Today Biscuit learned about things that sit
+On the edge of a shelf. She is thrilled about it.
+When something starts wobbling, tap it, and quick,
+Or down it will go. That's her favorite trick.`,
+   tip:'Watch her: she stares at a shelf just before something on it starts to wobble. Tap it before the red ring closes.'},
+  {name:'The Hungry Hour', time:45, start:75, drain:{food:3.6, fun:3.2, sleep:2.4}, mis:{every:[6,10], fuse:3.3, items:['cup','plant','phone','cupcake','clock','teddy']},
+   sky:'#ffd2a1', wall:'#e6f6e7', wall2:'#cdeccd', sun:'🌅', icon:'🧦',
+   intro:`The bars drain much faster. Her belly's a pit.
+She ate a whole sock and regrets not a bit.
+But stuff her too full and she'll sulk on the floor,
+Then give back that sock on the rug you adore.`,
+   tip:'Feeding her when she\u2019s already full gives her a food coma: a free nap. The Feed button tells you when.'},
+  {name:'Things Get Weird', time:50, start:72, drain:{food:3.8, fun:4.0, sleep:3.0}, mis:{every:[5,8.5], fuse:3.0, items:['cup','plant','phone','fish','crystal','clock']},
+   sky:'#6b5fa8', wall:'#e3e0ff', wall2:'#cbc4ff', sun:'🌙', icon:'👻',
+   intro:`At midnight she sprints down the hall at top speed,
+Chasing ghosts only kittens can see. Yes, indeed.
+She's batting at nothing. She's growling at walls.
+Just keep her alive. Do not answer the calls.`,
+   tip:'Right after a crash, Play turns into Comfort for a few seconds. Comfort also restores sleep and builds trust.'},
+  {name:'Great-Grandma', time:50, start:72, drain:{food:4.1, fun:4.3, sleep:3.3}, mis:{every:[4.2,7], fuse:2.7, items:['urn','urn','fish','wine','crystal','plant']},
+   sky:'#3d3670', wall:'#d9d3f0', wall2:'#bbb1e2', sun:'🌙', icon:'⚱️',
+   intro:`Great-Grandma's in a jar on the shelf now, you see.
+Biscuit thinks Grandma would like to be free.
+Things wobble much faster than ever before.
+Please don't let Great-Grandma end up on the floor.`,
+   tip:'The more she trusts you, the more often she takes care of herself.'},
+  {name:'The Witching Hour', time:55, start:72, drain:{food:4.6, fun:4.8, sleep:3.7}, mis:{every:[3.6,6], fuse:2.5, items:['cup','plant','phone','fish','urn','cupcake','clock','teddy','wine','crystal']},
+   sky:'#1d1640', wall:'#b8aedc', wall2:'#9a8ccb', sun:'🌕', icon:'🌕',
+   intro:`The final, the hardest, the fastest of all.
+She's hungry, she's bored, and she's climbing the wall.
+She won't go to sleep, so you'll do it for her.
+Survive, and she might even give you a purr.`,
+   tip:'Everything, all at once. Trust and lives left add to your final score.'}
+];
+
+const CD = {feed:1.0, play:1.0, nap:3.2};
+const NAP_TIME = 2.5, NAP_GAIN = 42, OVERFULL = 82, WIRED = 75;
+const DOZE_TIME = 2.2, DOZE_RATE = 9, TELL = 2.0, COMFORT_TIME = 4;
+const RING_C = 2 * Math.PI * 28;
+const KEY = 'biscuit-nine-lives-v2', BEST = 'biscuit-best', SKEY = 'biscuit-sound';
+const KEYS = ['food', 'fun', 'sleep'];
+const BTN = {
+  feed: {normal:['🐟', 'Feed'], alt:['🥴', 'Food coma']},
+  play: {normal:['🧶', 'Play'], alt:['🤗', 'Comfort']},
+  nap:  {normal:['💤', 'Nap'],  alt:['🙄', 'Not tired']}
+};
+
+/* ---------- Sound (made in code, no files) ---------- */
+const Snd = (() => {
+  let ctx = null, master = null, purr = null, noiseBuf = null, on = true;
+  try { on = localStorage.getItem(SKEY) !== 'off'; } catch (e) {}
+  function init(){
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ctx = new AC(); master = ctx.createGain(); master.gain.value = on ? 0.5 : 0; master.connect(ctx.destination); }
+    catch (e) { ctx = null; }
+  }
+  const live = () => ctx && on;
+  function tone(f, f2, t, v, type, delay){
+    if (!live()) return;
+    const t0 = ctx.currentTime + (delay || 0);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + t);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + Math.min(0.02, t / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + t);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + t + 0.05);
+  }
+  function getNoise(){
+    if (!noiseBuf) {
+      const n = ctx.sampleRate; noiseBuf = ctx.createBuffer(1, n, n);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return noiseBuf;
+  }
+  function noise(t, v, lp, lp2, delay){
+    if (!live()) return;
+    const t0 = ctx.currentTime + (delay || 0);
+    const s = ctx.createBufferSource(); s.buffer = getNoise(); s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(lp, t0); if (lp2) f.frequency.exponentialRampToValueAtTime(lp2, t0 + t);
+    const g = ctx.createGain(); g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + t);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + t + 0.05);
+  }
+  function meow(delay, rising){
+    if (!live()) return;
+    const t0 = ctx.currentTime + (delay || 0);
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 4;
+    o.frequency.setValueAtTime(520, t0);
+    o.frequency.linearRampToValueAtTime(820, t0 + 0.12);
+    o.frequency.linearRampToValueAtTime(rising ? 980 : 560, t0 + 0.42);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 0.5);
+  }
+  function purrStart(){
+    if (!live() || purr) return;
+    const t0 = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = getNoise(); s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160;
+    const am = ctx.createGain(); am.gain.value = 0.6;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 23;
+    const lg = ctx.createGain(); lg.gain.value = 0.4;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.6, t0 + 0.3);
+    lfo.connect(lg); lg.connect(am.gain);
+    s.connect(f); f.connect(am); am.connect(g); g.connect(master);
+    s.start(t0); lfo.start(t0);
+    purr = {s, lfo, g};
+  }
+  function purrStop(){
+    if (!purr || !ctx) { purr = null; return; }
+    const p = purr; purr = null; const t0 = ctx.currentTime;
+    p.g.gain.cancelScheduledValues(t0); p.g.gain.setValueAtTime(p.g.gain.value, t0); p.g.gain.linearRampToValueAtTime(0.0001, t0 + 0.25);
+    p.s.stop(t0 + 0.3); p.lfo.stop(t0 + 0.3);
+  }
+  const fx = {
+    eat(){ for (let i = 0; i < 3; i++) noise(0.05, 0.35, 2500, 900, i * 0.13); },
+    play(){ tone(280, 720, 0.16, 0.25); tone(720, 380, 0.16, 0.2, 'sine', 0.16); },
+    snore(){ noise(0.9, 0.18, 320, 180); tone(95, 70, 0.9, 0.12); },
+    crash(){ noise(0.5, 0.45, 4000, 200); tone(130, 40, 0.35, 0.5); meow(0.5, true); },
+    save(){ tone(880, null, 0.1, 0.2); tone(1320, null, 0.14, 0.2, 'sine', 0.08); },
+    tick(){ tone(1400, null, 0.03, 0.08, 'square'); },
+    tink(){ tone(1700, null, 0.06, 0.12, 'triangle', 0.7); },
+    chirp(){ tone(620, 940, 0.09, 0.12, 'triangle'); },
+    heart(){ tone(1046, null, 0.08, 0.08); },
+    nope(){ tone(330, 260, 0.15, 0.15, 'triangle'); },
+    fail(){ tone(520, 110, 0.8, 0.25, 'triangle'); meow(0.8, false); },
+    win(){ [523, 659, 784, 1047].forEach((f, i) => tone(f, null, 0.18, 0.2, 'triangle', i * 0.11)); meow(0.55, true); },
+    meow(){ meow(0, false); }
+  };
+  function setOn(v){
+    on = v;
+    try { localStorage.setItem(SKEY, v ? 'on' : 'off'); } catch (e) {}
+    if (master) master.gain.value = v ? 0.5 : 0;
+    if (!v) purrStop();
+  }
+  return {init, setOn, isOn:() => on, purrStart, purrStop, fx};
+})();
+document.addEventListener('pointerdown', () => Snd.init(), {capture:true, passive:true});
+
+/* ---------- Elements ---------- */
+const cat = $('#cat'), room = $('#room'), catwrap = $('#catwrap'), bubble = $('#bubble'), ov = $('#overlay');
+const shelves = {L:$('#shelfL'), R:$('#shelfR')};
+const meters = {}, fills = {};
+KEYS.forEach(k => { meters[k] = $('#m-' + k); fills[k] = meters[k].querySelector('.fill'); });
+const btns = {feed:$('#b-feed'), play:$('#b-play'), nap:$('#b-nap')};
+const lvlEl = $('#lvl'), livesEl = $('#lives'), trustEl = $('#trust'), timerEl = $('#timer'), sndBtn = $('#sndBtn');
+
+/* ---------- State ---------- */
+const S = {level:0, lives:9, score:0, trust:0, m:{food:70, fun:70, sleep:70}, t:0, clock:0, running:false,
+  napT:0, dozeT:0, actT:0, actPose:'', cd:{feed:0, play:0, nap:0},
+  mis:null, nextMis:0, nextShelf:'L', nextKey:null, told:false,
+  bubbleT:0, whineT:4, autoT:12, comfortT:0, contentT:0,
+  petting:false, purring:false, petT:0, lastPetTrust:-99,
+  lv:{saves:0, crashes:0}, pose:null, look:''};
+
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({level:S.level, lives:S.lives, score:S.score, trust:S.trust})); } catch (e) {} }
+function wipe(){ try { localStorage.removeItem(KEY); } catch (e) {} }
+function load(){
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && Number.isInteger(d.level) && d.level >= 0 && d.level < LEVELS.length && d.lives > 0 && d.lives <= 9) {
+      S.level = d.level; S.lives = d.lives; S.score = Number(d.score) || 0; S.trust = Math.max(0, Number(d.trust) || 0);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function getBest(){ try { return parseInt(localStorage.getItem(BEST), 10) || 0; } catch (e) { return 0; } }
+function setBest(v){ try { localStorage.setItem(BEST, String(v)); } catch (e) {} }
+function newRun(){ S.level = 0; S.lives = 9; S.score = 0; S.trust = 0; save(); }
+
+/* ---------- Helpers ---------- */
+function clampM(){ KEYS.forEach(k => { S.m[k] = Math.max(0, Math.min(100, S.m[k])); }); }
+function lowest(){ return KEYS.reduce((a, b) => S.m[b] < S.m[a] ? b : a); }
+function applyCatClass(){ cat.setAttribute('class', (S.pose || '') + (S.look ? ' look-' + S.look : '')); }
+function setPose(p){ if (p === S.pose) return; S.pose = p; applyCatClass(); }
+function setLook(l){ if (l === S.look) return; S.look = l; applyCatClass(); }
+function setAct(p, t){ S.actPose = p; S.actT = t; }
+function say(text, dur){ bubble.textContent = text; bubble.classList.add('show'); S.bubbleT = dur || 2.8; }
+function hideBubble(){ bubble.classList.remove('show'); S.bubbleT = 0; }
+function floatText(txt, cls){
+  const el = document.createElement('div'); el.className = 'float' + (cls ? ' ' + cls : ''); el.textContent = txt;
+  catwrap.appendChild(el); setTimeout(() => el.remove(), 1300);
+}
+function addTrust(n){ S.trust += n; floatText(`💛 +${n}`, 'trust'); }
+function applyTheme(L){
+  const r = document.documentElement.style;
+  r.setProperty('--wall', L.wall); r.setProperty('--wall2', L.wall2); r.setProperty('--sky', L.sky);
+  $('#celestial').textContent = L.sun;
+}
+function resetMeters(L){ KEYS.forEach(k => { S.m[k] = L.start; }); S.t = L.time; }
+function autoInterval(){ return Math.max(7, 15 - S.trust * 0.08) + Math.random() * 3; }
+function btnMode(k){
+  if (k === 'feed') return S.m.food >= OVERFULL;
+  if (k === 'play') return S.comfortT > 0;
+  return S.m.sleep > WIRED;
+}
+const sndLabel = () => Snd.isOn() ? 'Sound: on' : 'Sound: off';
+function toggleSound(el){ Snd.init(); Snd.setOn(!Snd.isOn()); if (el) el.textContent = sndLabel(); renderHud(); }
+
+function renderHud(){
+  const n = Math.min(S.level, LEVELS.length - 1);
+  lvlEl.textContent = `Lv ${n + 1}/${LEVELS.length}`;
+  livesEl.textContent = `🐱 × ${Math.max(0, S.lives)}`;
+  trustEl.textContent = `💛 ${S.trust}`;
+  timerEl.textContent = `⏱ ${Math.max(0, Math.ceil(S.t))}`;
+  const icon = Snd.isOn() ? '🔊' : '🔇';
+  if (sndBtn.textContent !== icon) sndBtn.textContent = icon;
+  KEYS.forEach(k => { fills[k].style.width = S.m[k] + '%'; meters[k].classList.toggle('low', S.m[k] < 25); });
+  for (const k in btns) {
+    const b = btns[k];
+    b.style.setProperty('--cd', (S.cd[k] / CD[k]).toFixed(3));
+    b.classList.toggle('off', S.napT > 0 || !S.running);
+    const alt = S.running && btnMode(k);
+    if (b.dataset.alt !== String(alt)) {
+      b.dataset.alt = String(alt);
+      const [e, l] = alt ? BTN[k].alt : BTN[k].normal;
+      b.querySelector('.be').textContent = e; b.querySelector('.bl').textContent = l;
+      b.classList.toggle('alt', alt);
+    }
+  }
+}
+
+/* ---------- Overlay ---------- */
+function showCard({emoji = '', title = '', text = '', tip = '', buttons = []}){
+  $('#oEmoji').textContent = emoji; $('#oTitle').textContent = title; $('#oText').textContent = text;
+  const tipEl = $('#oTip'); tipEl.textContent = tip; tipEl.style.display = tip ? '' : 'none';
+  const box = $('#oBtns'); box.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'obtn' + (b.alt ? ' alt' : ''); el.textContent = b.label;
+    el.addEventListener('click', () => { buzz(10); b.fn(el); });
+    box.appendChild(el);
+  });
+  ov.classList.add('show');
+}
+function hideCard(){ ov.classList.remove('show'); }
+
+/* ---------- Screens ---------- */
+function showTitle(){
+  const cont = load() && (S.level > 0 || S.lives < 9 || S.trust > 0);
+  const L = LEVELS[S.level];
+  applyTheme(L); resetMeters(L); setPose('happy'); renderHud();
+  const best = getBest();
+  const buttons = cont
+    ? [{label:`Continue (Level ${S.level + 1})`, fn:showIntro},
+       {label:'Start over', alt:true, fn:() => { newRun(); showIntro(); }}]
+    : [{label:'Play', fn:showIntro}];
+  buttons.push({label:sndLabel(), alt:true, fn:toggleSound});
+  showCard({emoji:'🐈', title:'Biscuit Has Nine Lives', text:TITLE,
+    tip:'Tap Feed, Play, and Nap to keep her bars above zero until the timer runs out.\nTrust 💛 and lives left raise your score. Crashes and lost lives lower it.' + (best ? `\nBest score: ${best}` : ''),
+    buttons});
+}
+function showIntro(){
+  const L = LEVELS[S.level];
+  applyTheme(L); resetMeters(L); clearMis(); hideBubble(); setPose(''); renderHud();
+  showCard({emoji:L.icon, title:`Level ${S.level + 1}: ${L.name}`, text:L.intro, tip:L.tip,
+    buttons:[{label:'Start', fn:startLevel}]});
+}
+function startLevel(){
+  const L = LEVELS[S.level];
+  resetMeters(L);
+  S.napT = 0; S.dozeT = 0; S.actT = 0; S.comfortT = 0; S.contentT = 0;
+  S.cd = {feed:0, play:0, nap:0}; S.lv = {saves:0, crashes:0};
+  clearMis(); hideBubble(); S.whineT = 4; S.autoT = autoInterval(); setPose('');
+  if (L.mis) schedule(L);
+  hideCard(); S.running = true; renderHud();
+}
+function pause(){
+  endPet();
+  if (!S.running) return;
+  S.running = false; renderHud();
+  showCard({emoji:'⏸️', title:'Paused', text:PAUSE,
+    buttons:[{label:'Resume', fn:resume}, {label:sndLabel(), alt:true, fn:toggleSound}]});
+}
+function resume(){ hideCard(); S.running = true; }
+
+function fail(k){
+  S.running = false; endPet(); clearMis(); hideBubble(); setPose('dead');
+  S.lives--; S.score -= 150; buzz([80, 60, 160]); Snd.fx.fail(); renderHud();
+  if (S.lives <= 0) { finale(false); return; }
+  save();
+  setTimeout(() => showCard({emoji:'😵', title:'Biscuit lost a life', text:draw('fail_' + k, FAIL[k]),
+    tip:`${S.lives} ${S.lives === 1 ? 'life' : 'lives'} left. Score −150.`,
+    buttons:[{label:'Try again', fn:startLevel}]}), 1100);
+}
+function win(){
+  S.running = false; endPet(); clearMis(); hideBubble(); setPose('happy');
+  buzz([20, 40, 20, 40, 60]); Snd.fx.win();
+  const n = S.level + 1, L = LEVELS[S.level];
+  const tidy = !!L.mis && S.lv.crashes === 0;
+  if (tidy) S.trust += 5;
+  S.score += 100 * n + 25 * S.lv.saves - 40 * S.lv.crashes;
+  renderHud();
+  if (n >= LEVELS.length) { finale(true); return; }
+  const lines = [`Survived level ${n}: +${100 * n}`];
+  if (S.lv.saves) lines.push(`Saved ${S.lv.saves} ${S.lv.saves === 1 ? 'thing' : 'things'}: +${25 * S.lv.saves}`);
+  if (S.lv.crashes) lines.push(`Crashes (${S.lv.crashes}): −${40 * S.lv.crashes}`);
+  if (tidy) lines.push('Nothing broken: 💛 +5 trust');
+  lines.push(`Trust: 💛 ${S.trust}`, `Score so far: ${S.score}`);
+  S.level++; save();
+  setTimeout(() => showCard({emoji:'🎉', title:'Level complete!', text:draw('win', WIN), tip:lines.join('\n'),
+    buttons:[{label:'Next level', fn:showIntro}]}), 900);
+}
+function finale(won){
+  const trustPts = S.trust * 10, livesPts = Math.max(0, S.lives) * 100;
+  const total = Math.max(0, S.score + trustPts + livesPts);
+  const best = Math.max(getBest(), total); setBest(best);
+  const v = verdict(total);
+  const tip = [`Levels, saves and crashes: ${S.score}`, `Trust 💛 ${S.trust} × 10: +${trustPts}`,
+    `Lives left ${Math.max(0, S.lives)} × 100: +${livesPts}`, `Final score: ${total}`, `Best: ${best}`].join('\n');
+  wipe();
+  const again = () => { newRun(); showIntro(); };
+  setTimeout(() => showCard(won
+    ? {emoji:'🏆', title:'You raised a cat!', text:`${VICTORY}\n\nRank: ${v.title}\n${v.text}`, tip, buttons:[{label:'Play again', fn:again}]}
+    : {emoji:'👼', title:'Game over', text:`${GAMEOVER}\n\nRank: ${v.title}\n${v.text}`, tip, buttons:[{label:'Nine fresh lives', fn:again}]}),
+    won ? 900 : 1100);
+}
+
+/* ---------- Mischief ---------- */
+function schedule(L){
+  const [a, b] = L.mis.every;
+  S.nextMis = a + Math.random() * (b - a);
+  S.nextShelf = Math.random() < 0.5 ? 'L' : 'R';
+  S.nextKey = draw('items' + S.level, L.mis.items);
+  S.told = false;
+}
+function stare(){
+  setLook(S.nextShelf === 'L' ? 'l' : 'r');
+  shelves[S.nextShelf].classList.add('eyed');
+  Snd.fx.chirp();
+  if (S.bubbleT <= 0 && Math.random() < 0.4) say(draw('stare', Q.stare), 1.8);
+}
+function unstare(){ setLook(''); shelves.L.classList.remove('eyed'); shelves.R.classList.remove('eyed'); }
+function clearMis(){ S.mis = null; S.told = false; document.querySelectorAll('.mis,.knock').forEach(e => e.remove()); unstare(); }
+function spawn(L){
+  const key = S.nextKey || pick(L.mis.items), it = ITEMS[key], side = S.nextShelf;
+  const el = document.createElement('button');
+  el.className = 'mis'; el.setAttribute('aria-label', 'Save it');
+  el.innerHTML = `<svg class="fuse" viewBox="0 0 64 64"><circle class="track" cx="32" cy="32" r="28"/><circle class="ring" cx="32" cy="32" r="28" transform="rotate(-90 32 32)"/></svg><span class="emo">${it.e}</span><span class="tap">TAP!</span>`;
+  const ring = el.querySelector('.ring');
+  ring.style.strokeDasharray = RING_C.toFixed(1); ring.style.strokeDashoffset = '0';
+  el.addEventListener('pointerdown', e => { e.preventDefault(); rescue(); });
+  shelves[side].appendChild(el);
+  S.mis = {el, ring, key, side, t:L.mis.fuse, fuse:L.mis.fuse};
+  if (!S.told) stare();
+  buzz(8); Snd.fx.tick();
+}
+function rescue(){
+  if (!S.mis || !S.running) return;
+  const el = S.mis.el; S.mis = null; unstare();
+  el.style.pointerEvents = 'none'; el.classList.add('saved'); setTimeout(() => el.remove(), 500);
+  S.lv.saves++; addTrust(2);
+  say(draw('rescue', RESCUE), 2.4); floatText('✨ Saved!'); buzz(15); Snd.fx.save();
+  schedule(LEVELS[S.level]);
+}
+function crash(){
+  const {el, key} = S.mis; S.mis = null; unstare();
+  el.style.pointerEvents = 'none'; el.classList.add('fall'); setTimeout(() => el.remove(), 700);
+  S.m.food -= 18; S.m.sleep -= 18; S.m.fun += 12; clampM();
+  S.lv.crashes++; S.comfortT = COMFORT_TIME;
+  say(draw('crash_' + key, ITEMS[key].crash), 3.6); floatText('💥 −18🐟 −18💤 +12🧶'); setAct('sad', 1.0);
+  room.classList.remove('shake'); void room.offsetWidth; room.classList.add('shake');
+  buzz([40, 40, 40]); Snd.fx.crash();
+  schedule(LEVELS[S.level]);
+}
+
+/* ---------- She does things on her own ---------- */
+function knock(){
+  const k = draw('knock', KNOCKS);
+  let side = Math.random() < 0.5 ? 'L' : 'R';
+  if (S.mis && S.mis.side === side) side = side === 'L' ? 'R' : 'L';
+  const el = document.createElement('span'); el.className = 'knock'; el.textContent = k.e;
+  shelves[side].appendChild(el); setTimeout(() => el.remove(), 1100);
+  S.m.fun += 6; say(k.t, 2.6); floatText('+6 🧶'); Snd.fx.tink();
+}
+function selfAct(L){
+  const m = S.m, low = lowest();
+  S.autoT = autoInterval();
+  if (m[low] < 60) {
+    if (low === 'food') { m.food += 12; say(draw('selfFeed', Q.selfFeed)); floatText('+12 🐟'); setAct('eat', 1.2); Snd.fx.eat(); }
+    else if (low === 'fun') { m.fun += 10; m.sleep -= 3; say(draw('selfPlay', Q.selfPlay)); floatText('+10 🧶'); setAct('play', 1.2); Snd.fx.play(); }
+    else { S.dozeT = DOZE_TIME; say(draw('selfDoze', Q.selfDoze), DOZE_TIME + 0.3); floatText('+20 💤'); Snd.fx.snore(); }
+  } else if (L.mis && Math.random() < 0.6) knock();
+  else { say(draw('groom', Q.groom), 2.4); Snd.fx.meow(); }
+  clampM();
+}
+
+/* ---------- Petting ---------- */
+function endPet(){
+  S.petting = false; S.petT = 0;
+  if (S.purring) { S.purring = false; Snd.purrStop(); }
+}
+catwrap.addEventListener('pointerdown', e => {
+  if (!S.running) return;
+  S.petting = true; S.petT = 0;
+  try { catwrap.setPointerCapture(e.pointerId); } catch (x) {}
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => catwrap.addEventListener(ev, endPet));
+
+/* ---------- Your actions ---------- */
+function act(k){
+  if (!S.running || S.napT > 0 || S.cd[k] > 0) return;
+  const m = S.m; buzz(10);
+  S.dozeT = 0;
+  if (k === 'feed') {
+    if (m.food >= OVERFULL) {
+      m.food += 5; S.napT = NAP_TIME; say(draw('coma', Q.coma), NAP_TIME + 0.3);
+      floatText('🥴 Food coma: +42 💤'); addTrust(1); Snd.fx.eat(); Snd.fx.snore();
+    } else {
+      m.food += 30; say(draw('feed', Q.feed)); floatText('+30 🐟'); setAct('eat', 1.3); Snd.fx.eat();
+    }
+  } else if (k === 'play') {
+    if (S.comfortT > 0) {
+      S.comfortT = 0; m.fun += 15; m.sleep += 20; say(draw('comfort', Q.comfort));
+      floatText('🤗 +20 💤 +15 🧶'); setAct('happy', 1.4); addTrust(3); Snd.fx.chirp();
+    } else {
+      m.fun += 28; m.sleep -= 6; m.food -= 4; say(draw('play', Q.play)); floatText('+28 🧶'); setAct('play', 1.3); Snd.fx.play();
+    }
+  } else {
+    if (m.sleep > WIRED) { say(draw('refuse', Q.refuse)); S.cd.nap = 1.0; Snd.fx.nope(); renderHud(); return; }
+    S.napT = NAP_TIME; say(draw('nap', Q.nap), NAP_TIME + 0.3); floatText('+42 💤'); Snd.fx.snore();
+  }
+  S.cd[k] = CD[k]; clampM(); renderHud();
+}
+for (const k in btns) btns[k].addEventListener('pointerdown', () => act(k));
+$('#pauseBtn').addEventListener('click', pause);
+sndBtn.addEventListener('click', () => toggleSound());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+/* ---------- Game loop ---------- */
+function update(dt){
+  const L = LEVELS[S.level], m = S.m;
+  S.t -= dt; S.clock += dt;
+  m.food -= L.drain.food * dt;
+  m.fun  -= L.drain.fun * dt;
+  if (S.napT > 0) { S.napT -= dt; m.sleep += (NAP_GAIN / NAP_TIME) * dt; }
+  else if (S.dozeT > 0) { S.dozeT -= dt; m.sleep += DOZE_RATE * dt; }
+  else m.sleep -= L.drain.sleep * dt;
+  clampM();
+  for (const k in S.cd) if (S.cd[k] > 0) S.cd[k] = Math.max(0, S.cd[k] - dt);
+  if (S.actT > 0) S.actT -= dt;
+  if (S.comfortT > 0) S.comfortT -= dt;
+
+  // Petting: hold for half a second to start the purr
+  if (S.petting) {
+    S.petT += dt;
+    if (S.petT > 0.5 && !S.purring) {
+      S.purring = true; Snd.purrStart();
+      if (S.clock - S.lastPetTrust > 10) { S.lastPetTrust = S.clock; addTrust(1); say(draw('pet', Q.pet), 2.4); }
+    }
+  }
+
+  // Contentment: all bars at half or better for 6 seconds builds trust
+  if (KEYS.every(k => m[k] >= 50)) { S.contentT += dt; if (S.contentT >= 6) { S.contentT = 0; addTrust(1); Snd.fx.heart(); } }
+  else S.contentT = 0;
+
+  // Mischief, with a 2-second stare beforehand
+  if (L.mis) {
+    if (S.mis) {
+      S.mis.t -= dt;
+      S.mis.ring.style.strokeDashoffset = (RING_C * (1 - Math.max(0, S.mis.t) / S.mis.fuse)).toFixed(1);
+      if (S.mis.t <= 0) crash();
+    } else {
+      S.nextMis -= dt;
+      if (!S.told && S.nextMis <= TELL) { S.told = true; stare(); }
+      if (S.nextMis <= 0) spawn(L);
+    }
+  }
+
+  // She acts on her own now and then
+  S.autoT -= dt;
+  if (S.autoT <= 0) {
+    if (S.napT <= 0 && S.dozeT <= 0 && S.actT <= 0 && !S.petting) selfAct(L);
+    else S.autoT = 2;
+  }
+
+  if (S.bubbleT > 0) { S.bubbleT -= dt; if (S.bubbleT <= 0) hideBubble(); }
+  const low = lowest();
+  S.whineT -= dt;
+  if (S.whineT <= 0 && S.bubbleT <= 0 && S.napT <= 0 && S.dozeT <= 0 && m[low] < 25) { say(draw('whine_' + low, WHINE[low]), 2.6); S.whineT = 5.5; }
+
+  let p = '';
+  if (S.napT > 0 || S.dozeT > 0) p = 'sleep';
+  else if (S.petting && S.petT > 0.5) p = 'happy';
+  else if (S.actT > 0) p = S.actPose;
+  else if (m[low] < 25) p = 'sad';
+  setPose(p);
+
+  for (const k of KEYS) if (m[k] <= 0) { fail(k); return; }
+  if (S.t <= 0) { win(); return; }
+  renderHud();
+}
+
+let last = performance.now();
+function frame(ts){
+  const dt = Math.min(0.1, Math.max(0, (ts - last) / 1000));
+  last = ts;
+  if (S.running) update(dt);
+  requestAnimationFrame(frame);
+}
+
+showTitle();
+requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>
